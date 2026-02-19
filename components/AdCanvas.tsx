@@ -12,7 +12,15 @@ export default function AdCanvas({ config, index }: AdCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isRendering, setIsRendering] = useState(true);
 
+  const isGif = !!config.gifDataUrl;
+  const isAI = !!config.fluxImageDataUrl;
+
   useEffect(() => {
+    // GIF mode: no canvas needed, img tag handles it
+    if (isGif) {
+      setIsRendering(false);
+      return;
+    }
     if (!canvasRef.current) return;
     setIsRendering(true);
     renderAd(canvasRef.current, config)
@@ -21,10 +29,21 @@ export default function AdCanvas({ config, index }: AdCanvasProps) {
         console.error('Render error:', err);
         setIsRendering(false);
       });
-  }, [config]);
+  }, [config, isGif]);
 
   const handleDownload = () => {
-    if (!canvasRef.current || isRendering) return;
+    if (isRendering) return;
+
+    if (isGif && config.gifDataUrl) {
+      // Download GIF directly from data URL
+      const link = document.createElement('a');
+      link.download = `cenoa-ai-ad-v${index + 1}-${Date.now()}.gif`;
+      link.href = config.gifDataUrl;
+      link.click();
+      return;
+    }
+
+    if (!canvasRef.current) return;
     const prefix = config.fluxImageDataUrl ? 'cenoa-ai-ad' : config.referenceImageUrl ? 'cenoa-ref-ad' : 'cenoa-ad';
     const link = document.createElement('a');
     link.download = `${prefix}-v${index + 1}-${Date.now()}.png`;
@@ -32,7 +51,6 @@ export default function AdCanvas({ config, index }: AdCanvasProps) {
     link.click();
   };
 
-  const isAI = !!config.fluxImageDataUrl;
   const templateName = isAI
     ? (AI_TEMPLATE_NAMES[config.template] ?? `Variation ${index + 1}`)
     : (TEMPLATE_NAMES[config.template] ?? `Template ${config.template}`);
@@ -51,12 +69,22 @@ export default function AdCanvas({ config, index }: AdCanvasProps) {
             {index + 1}
           </span>
           <div className="flex flex-col">
-            <span className="text-sm font-semibold text-slate-300 leading-tight">
-              {templateName}
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-semibold text-slate-300 leading-tight">
+                {templateName}
+              </span>
+              {isGif && (
+                <span
+                  className="px-1.5 py-0.5 rounded text-xs font-bold leading-none"
+                  style={{ background: '#c8ff00', color: '#0f172a' }}
+                >
+                  GIF
+                </span>
+              )}
+            </div>
             {isAI && config.aiCopy && (
               <span className="text-xs text-slate-500 leading-tight truncate max-w-[180px]" title={config.aiCopy.headline}>
-                "{config.aiCopy.headline}"
+                &ldquo;{config.aiCopy.headline}&rdquo;
               </span>
             )}
           </div>
@@ -72,11 +100,11 @@ export default function AdCanvas({ config, index }: AdCanvasProps) {
             <polyline points="7 10 12 15 17 10"/>
             <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
-          Download PNG
+          {isGif ? 'Download GIF' : 'Download PNG'}
         </button>
       </div>
 
-      {/* Canvas wrapper */}
+      {/* Ad display */}
       <div
         className="relative rounded-xl overflow-hidden shadow-2xl border"
         style={{ borderColor: isAI ? '#1e3a8a' : config.referenceImageUrl ? '#7c3aed44' : '#334155' }}
@@ -90,13 +118,26 @@ export default function AdCanvas({ config, index }: AdCanvasProps) {
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="#c8ff00" strokeWidth="3" fill="none" />
               <path className="opacity-75" fill="#c8ff00" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
-            <span className="text-xs text-slate-400">Compositing...</span>
+            <span className="text-xs text-slate-400">
+              {isGif ? 'Encoding GIF...' : 'Compositing...'}
+            </span>
           </div>
         )}
-        <canvas
-          ref={canvasRef}
-          style={{ width: '100%', height: 'auto', display: 'block', maxHeight: '440px', objectFit: 'contain' }}
-        />
+
+        {/* GIF: render as <img> so browser handles animation */}
+        {isGif ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={config.gifDataUrl}
+            alt={`Cenoa Ad Variation ${index + 1} (animated)`}
+            style={{ width: '100%', height: 'auto', display: 'block', maxHeight: '440px', objectFit: 'contain' }}
+          />
+        ) : (
+          <canvas
+            ref={canvasRef}
+            style={{ width: '100%', height: 'auto', display: 'block', maxHeight: '440px', objectFit: 'contain' }}
+          />
+        )}
       </div>
 
       {/* Copy preview */}

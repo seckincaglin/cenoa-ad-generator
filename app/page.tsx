@@ -18,6 +18,7 @@ export default function Home() {
   const [selectedTrust, setSelectedTrust] = useState('');
   const [selectedCTA, setSelectedCTA] = useState('');
   const [selectedAspectRatio, setSelectedAspectRatio] = useState('square');
+  const [selectedFormat, setSelectedFormat] = useState<'static' | 'gif'>('static');
 
   // Reference image (legacy)
   const [referenceImageUrl, setReferenceImageUrl] = useState<string | null>(null);
@@ -56,6 +57,7 @@ export default function Home() {
           trustSignal: trust.suggestedCopy,
           cta: cta.ctaTextEnglish,
           aspectRatioId: selectedAspectRatio,
+          format: selectedFormat,
           feedback: feedback || undefined,
           referenceImageBase64: referenceImageUrl?.startsWith('data:')
             ? referenceImageUrl.split(',')[1]
@@ -69,7 +71,7 @@ export default function Home() {
       }
 
       const data = await res.json();
-      const { fluxImageDataUrl, copyVariations, targetWidth, targetHeight } = data;
+      const { fluxImageDataUrl, copyVariations, gifDataUrls, targetWidth, targetHeight } = data;
 
       // Build 5 ad configs with AI-generated content
       const ads: AdConfig[] = copyVariations.map((copy: CopyVariation, i: number) => ({
@@ -85,6 +87,8 @@ export default function Home() {
         feedback: feedback || undefined,
         fluxImageDataUrl,
         aiCopy: copy,
+        // GIF data URL if format='gif' was requested
+        gifDataUrl: gifDataUrls ? gifDataUrls[i] : undefined,
       }));
 
       setGeneratedAds(ads);
@@ -286,15 +290,22 @@ export default function Home() {
                 {/* Format */}
                 <div>
                   <label className="block text-sm font-semibold mb-1.5 text-slate-400">Format</label>
-                  <select className={selectCls} defaultValue="static">
-                    <option value="static">Static</option>
-                    <option value="motion" disabled>
-                      Motion (Coming Soon)
-                    </option>
+                  <select
+                    className={selectCls}
+                    value={selectedFormat}
+                    onChange={e => setSelectedFormat(e.target.value as 'static' | 'gif')}
+                  >
+                    <option value="static">Static (PNG)</option>
+                    <option value="gif">Motion / GIF — animated 🎞</option>
                     <option value="video" disabled>
                       Video (Coming Soon)
                     </option>
                   </select>
+                  {selectedFormat === 'gif' && (
+                    <p className="mt-1.5 text-xs text-slate-500">
+                      ✦ Text elements animate in sequentially over ~4 seconds · loops forever
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -367,8 +378,10 @@ export default function Home() {
                         d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
                       />
                     </svg>
-                    Generating AI Ads (60-90s)...
+                    {selectedFormat === 'gif' ? 'Generating AI Ads + GIFs (90-120s)...' : 'Generating AI Ads (60-90s)...'}
                   </span>
+                ) : selectedFormat === 'gif' ? (
+                  '🎞 Generate 5 Animated GIF Ads'
                 ) : referenceImageUrl ? (
                   '✨ Generate 5 AI Reference-Styled Ads'
                 ) : (
@@ -380,7 +393,9 @@ export default function Home() {
               )}
               {isGenerating && (
                 <p className="text-xs text-slate-400 animate-pulse">
-                  AI is creating your ads with GPT-4o + Flux.1 Pro...
+                  {selectedFormat === 'gif'
+                    ? 'AI is generating your ads + encoding animated GIFs...'
+                    : 'AI is creating your ads with GPT-4o + Gemini Image...'}
                 </p>
               )}
             </div>

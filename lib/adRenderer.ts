@@ -20,6 +20,8 @@ export interface AdConfig {
   // AI-generated fields (new)
   fluxImageDataUrl?: string;
   aiCopy?: CopyVariation;
+  // Animated GIF (when format='gif' is selected)
+  gifDataUrl?: string;
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────

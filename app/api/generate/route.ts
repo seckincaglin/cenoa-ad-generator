@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { GoogleGenAI, Modality } from '@google/genai';
+import { generateAllAdGifs } from '@/lib/gifRenderer';
 
 // Vercel Pro/Teams: up to 5 min for image gen + GPT
 export const maxDuration = 300;
@@ -334,6 +335,7 @@ export async function POST(request: NextRequest) {
       trustSignal,
       cta,
       aspectRatioId = 'square',
+      format = 'static',
       feedback,
       referenceImageBase64,
     } = body as {
@@ -344,6 +346,7 @@ export async function POST(request: NextRequest) {
       trustSignal: string;
       cta: string;
       aspectRatioId?: string;
+      format?: 'static' | 'gif';
       feedback?: string;
       referenceImageBase64?: string;
     };
@@ -393,12 +396,36 @@ export async function POST(request: NextRequest) {
     const mimeType = source === 'gemini' ? 'image/png' : 'image/jpeg';
     const imageDataUrl = `data:${mimeType};base64,${imageBuffer.toString('base64')}`;
 
+    // If GIF format requested, generate animated GIFs server-side
+    if (format === 'gif') {
+      console.log('[GIF] Generating animated GIFs for all 5 variations...');
+      const gifDataUrls = await generateAllAdGifs(
+        imageBuffer,
+        tw,
+        th,
+        fullCopy,
+        trustSignal,
+      );
+      console.log(`[GIF] Done — ${gifDataUrls.length} GIFs generated`);
+
+      return NextResponse.json({
+        fluxImageDataUrl: imageDataUrl,
+        copyVariations: fullCopy,
+        gifDataUrls,
+        targetWidth: tw,
+        targetHeight: th,
+        imageSource: source,
+        format: 'gif',
+      });
+    }
+
     return NextResponse.json({
       fluxImageDataUrl: imageDataUrl,   // kept same key for client compatibility
       copyVariations: fullCopy,
       targetWidth: tw,
       targetHeight: th,
       imageSource: source,
+      format: 'static',
     });
   } catch (error) {
     console.error('[Generate] Fatal error:', error);
