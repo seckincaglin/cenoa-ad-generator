@@ -10,8 +10,23 @@ import { generateAllStoryGifs } from '@/lib/storyGifRenderer';
 // Vercel Pro/Teams: up to 5 min for image gen + GPT
 export const maxDuration = 300;
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-const gemini = new GoogleGenAI({ apiKey: process.env.GOOGLE_AI_API_KEY });
+// Lazy initialization to avoid build-time errors when env vars aren't available
+let openai: OpenAI | null = null;
+let gemini: GoogleGenAI | null = null;
+
+function getOpenAI(): OpenAI {
+  if (!openai) {
+    openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+  return openai;
+}
+
+function getGemini(): GoogleGenAI {
+  if (!gemini) {
+    gemini = new GoogleGenAI({ apiKey: process.env.GOOGLE_AI_API_KEY });
+  }
+  return gemini;
+}
 
 interface _OldCopyVariation {
   headline: string;
@@ -83,7 +98,7 @@ async function generateGeminiImage(
     contents = prompt;
   }
 
-  const response = await gemini.models.generateContent({
+  const response = await getGemini().models.generateContent({
     model: 'gemini-2.5-flash-image',
     contents: contents as string, // SDK accepts string | Part[] but TS type says string here
     config: {
@@ -200,7 +215,7 @@ export async function POST(request: NextRequest) {
     let referenceDesc: string | undefined;
     if (referenceImageBase64) {
       try {
-        const visionRes = await openai.chat.completions.create({
+        const visionRes = await getOpenAI().chat.completions.create({
           model: 'gpt-4o',
           messages: [
             {
