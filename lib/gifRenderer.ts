@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import GifEncoder from 'gif-encoder-2';
-import type { CopyVariation } from '@/app/api/generate/route';
+import type { CopyVariation } from '@/lib/copyGeneration';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const LIME = '#c8ff00';

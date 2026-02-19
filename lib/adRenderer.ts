@@ -1,5 +1,5 @@
 import type { ReferenceAnalysis } from '@/app/api/analyze-image/route';
-import type { CopyVariation } from '@/app/api/generate/route';
+import type { CopyVariation } from '@/lib/copyGeneration';
 
 export type { ReferenceAnalysis };
 

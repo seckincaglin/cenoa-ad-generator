@@ -3,6 +3,7 @@ import OpenAI from 'openai';
 import { GoogleGenAI, Modality } from '@google/genai';
 import { generateAllAdGifs } from '@/lib/gifRenderer';
 import { buildAdvancedImagePrompt } from '@/lib/advancedPrompts';
+import { generateCopyVariations, type CopyVariation } from '@/lib/copyGeneration';
 
 // Vercel Pro/Teams: up to 5 min for image gen + GPT
 export const maxDuration = 300;
@@ -10,7 +11,7 @@ export const maxDuration = 300;
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 const gemini = new GoogleGenAI({ apiKey: process.env.GOOGLE_AI_API_KEY });
 
-export interface CopyVariation {
+interface _OldCopyVariation {
   headline: string;
   subheadline: string;
   bodyCopy: string;
@@ -45,61 +46,6 @@ const TARGET_DIMS: Record<string, { tw: number; th: number }> = {
 
 // ── GPT-4o: copy generation ───────────────────────────────────────────────────
 
-async function generateCopyVariations(
-  persona: string,
-  hook: string,
-  problem: string,
-  valueProp: string,
-  trustSignal: string,
-  cta: string,
-  feedback?: string,
-): Promise<CopyVariation[]> {
-  const feedbackLine = feedback ? `\n\nUser feedback to incorporate: "${feedback}"` : '';
-
-  const res = await openai.chat.completions.create({
-    model: 'gpt-4o',
-    response_format: { type: 'json_object' },
-    messages: [
-      {
-        role: 'system',
-        content:
-          'You are a world-class performance marketing copywriter for fintech targeting emerging-market freelancers and e-commerce sellers. You write punchy, urgent, human ad copy that converts. No fluff, no corporate speak.',
-      },
-      {
-        role: 'user',
-        content: `Create exactly 5 distinct ad copy variations from these components.
-
-Target Persona: ${persona}
-Hook: ${hook}
-Problem: ${problem}
-Value Proposition: ${valueProp}
-Trust Signal: ${trustSignal}
-Base CTA: ${cta}${feedbackLine}
-
-Rules:
-- Each variation must use a different emotional angle: (1) urgency/loss, (2) FOMO/social proof, (3) direct benefit/savings, (4) curiosity/question, (5) empowerment/identity
-- Never start two headlines with the same word
-- Use specific numbers from the data when possible
-- Keep it punchy and human — no corporate speak
-- headline: max 8 words
-- subheadline: max 15 words
-- bodyCopy: max 25 words
-- ctaText: max 4 words, action-oriented
-
-Return ONLY valid JSON: { "variations": [{ "headline": "...", "subheadline": "...", "bodyCopy": "...", "ctaText": "..." }, ...] } with exactly 5 objects.`,
-      },
-    ],
-    temperature: 0.85,
-    max_tokens: 1800,
-  });
-
-  try {
-    const parsed = JSON.parse(res.choices[0].message.content || '{}');
-    return (parsed.variations || []).slice(0, 5);
-  } catch {
-    return [];
-  }
-}
 
 // ── Gemini 2.5 Flash Image: primary image generator ──────────────────────────
 

@@ -7,7 +7,7 @@ import ImageUpload from '@/components/ImageUpload';
 import { personas, problemHookVPs, trustSignals, ctas, aspectRatios } from '@/lib/sheetData';
 import { AdConfig } from '@/lib/adRenderer';
 import type { ReferenceAnalysis } from '@/app/api/analyze-image/route';
-import type { CopyVariation } from '@/app/api/generate/route';
+import type { CopyVariation } from '@/lib/copyGeneration';
 
 type Section = 'config' | 'ads';
 
