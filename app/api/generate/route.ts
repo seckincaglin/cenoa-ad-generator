@@ -39,13 +39,6 @@ const TARGET_DIMS: Record<string, { tw: number; th: number }> = {
 };
 
 // Flux fallback safe dims (multiples of 32) — only used when Gemini fails
-const FLUX_DIMS: Record<string, { fw: number; fh: number }> = {
-  square:   { fw: 1024, fh: 1024 },
-  story:    { fw: 576,  fh: 1024 },
-  feed:     { fw: 832,  fh: 1024 },
-  facebook: { fw: 1024, fh: 544  },
-  linkedin: { fw: 1024, fh: 544  },
-};
 
 // ── Persona → image prompt ────────────────────────────────────────────────────
 
@@ -175,50 +168,6 @@ async function generateGeminiImage(
 
 // ── Flux.1 Pro: fallback image generator ─────────────────────────────────────
 
-async function generateFluxImage(
-  prompt: string,
-  width: number,
-  height: number,
-): Promise<Buffer> {
-  const submitRes = await fetch('https://api.bfl.ml/v1/flux-pro-1.1', {
-    method: 'POST',
-    headers: { 'X-Key': process.env.BFL_API_KEY!, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt, width, height }),
-  });
-
-  if (!submitRes.ok) {
-    throw new Error(`Flux submit failed (${submitRes.status}): ${await submitRes.text()}`);
-  }
-
-  const { id: taskId } = await submitRes.json();
-  if (!taskId) throw new Error('No task ID from Flux');
-
-  console.log(`[Flux fallback] task ${taskId} — polling...`);
-
-  for (let i = 0; i < 45; i++) {
-    await new Promise(r => setTimeout(r, 2000));
-
-    const pollRes = await fetch(`https://api.bfl.ml/v1/get_result?id=${taskId}`, {
-      headers: { 'X-Key': process.env.BFL_API_KEY! },
-    });
-    if (!pollRes.ok) continue;
-
-    const data = await pollRes.json();
-    console.log(`[Flux fallback] attempt ${i + 1}: ${data.status}`);
-
-    if (data.status === 'Ready') {
-      const url = data.result?.sample;
-      if (!url) throw new Error('Flux ready but no image URL');
-      const imgRes = await fetch(url);
-      return Buffer.from(await imgRes.arrayBuffer());
-    }
-    if (['Error', 'Failed', 'Content Moderated', 'Request Moderated'].includes(data.status)) {
-      throw new Error(`Flux failed: ${data.status}`);
-    }
-  }
-
-  throw new Error('Flux timed out after 90 seconds');
-}
 
 // ── Main orchestrator ─────────────────────────────────────────────────────────
 
@@ -228,34 +177,22 @@ async function generateImage(
   referenceImageBase64?: string,
   feedback?: string,
   referenceDesc?: string,
-): Promise<{ imageBuffer: Buffer; source: 'gemini' | 'flux' }> {
+): Promise<Buffer> {
   const imagePrompt = buildAdvancedImagePrompt(persona, referenceDesc, feedback);
   const geminiAspect = GEMINI_ASPECT[aspectRatioId] ?? '1:1';
-  const fluxDims = FLUX_DIMS[aspectRatioId] ?? { fw: 1024, fh: 1024 };
 
-  // Try Gemini 2.5 Flash Image first
-  try {
-    console.log(`[Gemini] Generating image — aspect: ${geminiAspect}`);
-    console.log(`[Gemini] Prompt: ${imagePrompt.substring(0, 120)}...`);
+  console.log(`[Gemini] Generating image — aspect: ${geminiAspect}`);
+  console.log(`[Gemini] Prompt: ${imagePrompt.substring(0, 120)}...`);
 
-    const buffer = await generateGeminiImage(
-      imagePrompt,
-      geminiAspect,
-      referenceImageBase64,
-      'image/jpeg',
-    );
+  const buffer = await generateGeminiImage(
+    imagePrompt,
+    geminiAspect,
+    referenceImageBase64,
+    'image/jpeg',
+  );
 
-    console.log(`[Gemini] Success — ${buffer.length} bytes`);
-    return { imageBuffer: buffer, source: 'gemini' };
-  } catch (geminiErr) {
-    console.error('[Gemini] Failed, falling back to Flux:', geminiErr);
-  }
-
-  // Fallback: Flux.1 Pro
-  console.log(`[Flux] Generating image — ${fluxDims.fw}×${fluxDims.fh}`);
-  const buffer = await generateFluxImage(imagePrompt, fluxDims.fw, fluxDims.fh);
-  console.log(`[Flux] Success — ${buffer.length} bytes`);
-  return { imageBuffer: buffer, source: 'flux' };
+  console.log(`[Gemini] Success — ${buffer.length} bytes`);
+  return buffer;
 }
 
 // ── Fallback copy ─────────────────────────────────────────────────────────────
@@ -336,12 +273,12 @@ export async function POST(request: NextRequest) {
 
     // Run copy generation + image generation in parallel
     console.log('[Generate] Starting parallel: GPT-4o copy + Gemini image');
-    const [copyVariations, { imageBuffer, source }] = await Promise.all([
+    const [copyVariations, imageBuffer] = await Promise.all([
       generateCopyVariations(persona, hook, problem, valueProp, trustSignal, cta, feedback),
       generateImage(persona, aspectRatioId, referenceImageBase64, feedback, referenceDesc),
     ]);
 
-    console.log(`[Generate] Got ${copyVariations.length} copy variations, image: ${imageBuffer.length} bytes (source: ${source})`);
+    console.log(`[Generate] Got ${copyVariations.length} copy variations, image: ${imageBuffer.length} bytes (Gemini)`);
 
     // Pad to 5 variations if GPT-4o returned fewer
     const fullCopy: CopyVariation[] = Array.from({ length: 5 }, (_, i) =>
@@ -349,7 +286,7 @@ export async function POST(request: NextRequest) {
     );
 
     // Return image as base64 data URL — client canvas composites text on top
-    const mimeType = source === 'gemini' ? 'image/png' : 'image/jpeg';
+    const mimeType = 'image/png'; // Always Gemini
     const imageDataUrl = `data:${mimeType};base64,${imageBuffer.toString('base64')}`;
 
     // If GIF format requested, generate animated GIFs server-side
@@ -370,7 +307,7 @@ export async function POST(request: NextRequest) {
         gifDataUrls,
         targetWidth: tw,
         targetHeight: th,
-        imageSource: source,
+        imageSource: 'gemini',
         format: 'gif',
       });
     }
@@ -380,7 +317,7 @@ export async function POST(request: NextRequest) {
       copyVariations: fullCopy,
       targetWidth: tw,
       targetHeight: th,
-      imageSource: source,
+      imageSource: 'gemini',
       format: 'static',
     });
   } catch (error) {
