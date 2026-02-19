@@ -3,7 +3,9 @@ import OpenAI from 'openai';
 import { GoogleGenAI, Modality } from '@google/genai';
 import { generateAllAdGifs } from '@/lib/gifRenderer';
 import { buildAdvancedImagePrompt } from '@/lib/advancedPrompts';
-import { generateCopyVariations, type CopyVariation } from '@/lib/copyGeneration';
+import { generateCopyVariations, generateStoryCopy, type CopyVariation } from '@/lib/copyGeneration';
+import { buildAllStoryPrompts } from '@/lib/storyPrompts';
+import { generateAllStoryGifs } from '@/lib/storyGifRenderer';
 
 // Vercel Pro/Teams: up to 5 min for image gen + GPT
 export const maxDuration = 300;
@@ -191,6 +193,7 @@ export async function POST(request: NextRequest) {
     };
 
     const { tw, th } = TARGET_DIMS[aspectRatioId] ?? TARGET_DIMS.square;
+    const geminiAspect = GEMINI_ASPECT[aspectRatioId] ?? '1:1';
 
     // If reference image provided, describe it first with GPT-4o Vision
     // (short — parallel with image gen is fine)
@@ -235,26 +238,61 @@ export async function POST(request: NextRequest) {
     const mimeType = 'image/png'; // Always Gemini
     const imageDataUrl = `data:${mimeType};base64,${imageBuffer.toString('base64')}`;
 
-    // If GIF format requested, generate animated GIFs server-side
+    // If GIF format requested, generate 4-frame story sequence
     if (format === 'gif') {
-      console.log('[GIF] Generating animated GIFs for all 5 variations...');
-      const gifDataUrls = await generateAllAdGifs(
-        imageBuffer,
+      console.log('[Story GIF] Generating 4 distinct images for story frames...');
+      
+      // Build prompts for all 4 story stages
+      const storyPrompts = buildAllStoryPrompts(
+        persona,
+        problem,
+        valueProp,
+        trustSignal,
+        referenceDesc,
+        feedback,
+      );
+
+      // Generate all 4 images in parallel (Gemini only, no Flux)
+      const [hookImg, vpImg, trustImg, ctaImg, storyCopyVariations] = await Promise.all([
+        generateGeminiImage(storyPrompts.hook, geminiAspect, referenceImageBase64, 'image/jpeg'),
+        generateGeminiImage(storyPrompts.valueProp, geminiAspect, referenceImageBase64, 'image/jpeg'),
+        generateGeminiImage(storyPrompts.trust, geminiAspect, undefined, 'image/jpeg'), // No reference for community scene
+        generateGeminiImage(storyPrompts.cta, geminiAspect, undefined, 'image/jpeg'), // No reference for action scene
+        generateStoryCopy(persona, hook, problem, valueProp, trustSignal, cta, feedback),
+      ]);
+
+      console.log(`[Story GIF] Got 4 images: hook=${hookImg.length}b, vp=${vpImg.length}b, trust=${trustImg.length}b, cta=${ctaImg.length}b`);
+      console.log(`[Story GIF] Got ${storyCopyVariations.length} story copy variations`);
+
+      // Pad to 5 variations if needed
+      const fullStoryCopy = Array.from({ length: 5 }, (_, i) => 
+        storyCopyVariations[i] ?? {
+          hook: { headline: hook.substring(0, 60), bodyCopy: problem.substring(0, 100) },
+          valueProp: { headline: valueProp.substring(0, 60), bodyCopy: valueProp.substring(0, 100) },
+          trust: { headline: trustSignal.substring(0, 60), bodyCopy: trustSignal.substring(0, 100) },
+          cta: { headline: cta.substring(0, 40), ctaText: cta.substring(0, 25) },
+        }
+      );
+
+      // Generate animated GIFs (one per variation)
+      console.log('[Story GIF] Encoding 5 animated GIFs...');
+      const gifDataUrls = await generateAllStoryGifs(
+        { hook: hookImg, valueProp: vpImg, trust: trustImg, cta: ctaImg },
         tw,
         th,
-        fullCopy,
-        trustSignal,
+        fullStoryCopy,
       );
-      console.log(`[GIF] Done — ${gifDataUrls.length} GIFs generated`);
+      console.log(`[Story GIF] Done — ${gifDataUrls.length} story GIFs generated`);
 
       return NextResponse.json({
-        fluxImageDataUrl: imageDataUrl,
-        copyVariations: fullCopy,
+        fluxImageDataUrl: imageDataUrl, // Keep for backward compatibility
+        copyVariations: fullCopy, // Keep static copy for fallback
         gifDataUrls,
         targetWidth: tw,
         targetHeight: th,
         imageSource: 'gemini',
         format: 'gif',
+        storyFrames: fullStoryCopy, // Include story copy for debugging
       });
     }
 
