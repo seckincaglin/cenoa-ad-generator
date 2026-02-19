@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { GoogleGenAI, Modality } from '@google/genai';
 import { generateAllAdGifs } from '@/lib/gifRenderer';
+import { buildAdvancedImagePrompt } from '@/lib/advancedPrompts';
 
 // Vercel Pro/Teams: up to 5 min for image gen + GPT
 export const maxDuration = 300;
@@ -48,51 +49,6 @@ const FLUX_DIMS: Record<string, { fw: number; fh: number }> = {
 
 // ── Persona → image prompt ────────────────────────────────────────────────────
 
-const PERSONA_IMAGE_PROMPTS: Record<string, string> = {
-  'Amazon FBA Seller':
-    'confident entrepreneur smiling at modern home office desk surrounded by shipping boxes and a laptop, warm golden-hour window light, professional business atmosphere, photorealistic commercial photography',
-  'Amazon Dropshipper / Arbitrage':
-    'young entrepreneur at triple monitor setup showing colorful e-commerce dashboards and profit charts, energetic home office, motivational atmosphere, photorealistic',
-  'Etsy Seller (Physical Products)':
-    'creative artisan smiling with beautifully arranged handmade products on a wooden workshop table, warm natural window light, cozy creative atmosphere, photorealistic lifestyle photography',
-  'Etsy Seller (Digital Products)':
-    'creative designer at minimal clean desk with vibrant digital art displayed on a wide monitor, aesthetic pastel workspace with plants, photorealistic',
-  'Shopify Store Owner':
-    'modern entrepreneur at a sleek standing desk, phone in hand showing an upward-trending sales analytics dashboard, professional confident atmosphere, photorealistic',
-  'eBay Seller':
-    'organized seller at a home studio setup photographing products with ring light, practical successful business atmosphere, photorealistic',
-  'Upwork Freelancer':
-    'professional freelancer deeply focused at laptop in a modern co-working space with city skyline view, successful and accomplished expression, photorealistic',
-  'Fiverr Freelancer':
-    'young creative professional at colorful aesthetic workstation with notebook and laptop, growth-mindset inspirational workspace, photorealistic',
-  'Direct-to-Client Freelancer':
-    'senior professional consultant at premium home executive office, mahogany desk with dual monitors, trustworthy accomplished atmosphere, photorealistic',
-  'Remote Worker (via Deel / EOR)':
-    'happy remote employee smiling during video call at a bright comfortable home office, work-from-anywhere professional international atmosphere, photorealistic',
-  'Freelancer on Appen / iMerit':
-    'person enjoying earning from laptop at comfortable modern home setting, relaxed side-income lifestyle, casual professional atmosphere, photorealistic',
-  'Solopreneur / Content Creator':
-    'dynamic content creator at aesthetic studio desk with mirrorless camera, laptop and ring light, inspiring creative entrepreneur atmosphere, photorealistic',
-};
-
-function buildImagePrompt(persona: string, referenceDesc?: string, feedback?: string): string {
-  const base =
-    PERSONA_IMAGE_PROMPTS[persona] ??
-    'professional entrepreneur at modern minimalist office with laptop and smartphone, bright natural lighting, photorealistic commercial photography';
-
-  let prompt =
-    `${base}. Background has subtle navy blue tones (#1e3a8a). ` +
-    `Professional marketing photography style. Cinematic, sharp, high-detail. ` +
-    `No text or logos in the image.`;
-
-  if (referenceDesc) {
-    prompt += ` Inspired by this reference style: ${referenceDesc.substring(0, 150)}.`;
-  }
-  if (feedback) {
-    prompt += ` User feedback for visual style: ${feedback.substring(0, 100)}.`;
-  }
-  return prompt;
-}
 
 // ── GPT-4o: copy generation ───────────────────────────────────────────────────
 
@@ -273,7 +229,7 @@ async function generateImage(
   feedback?: string,
   referenceDesc?: string,
 ): Promise<{ imageBuffer: Buffer; source: 'gemini' | 'flux' }> {
-  const imagePrompt = buildImagePrompt(persona, referenceDesc, feedback);
+  const imagePrompt = buildAdvancedImagePrompt(persona, referenceDesc, feedback);
   const geminiAspect = GEMINI_ASPECT[aspectRatioId] ?? '1:1';
   const fluxDims = FLUX_DIMS[aspectRatioId] ?? { fw: 1024, fh: 1024 };
 

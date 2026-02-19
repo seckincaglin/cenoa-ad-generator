@@ -20,7 +20,10 @@ export default function Home() {
   const [selectedAspectRatio, setSelectedAspectRatio] = useState('square');
   const [selectedFormat, setSelectedFormat] = useState<'static' | 'gif'>('static');
 
-  // Reference image (legacy)
+  // ✨ NEW: Proactive feedback (before first generation)
+  const [proactiveFeedback, setProactiveFeedback] = useState('');
+
+  // Reference image
   const [referenceImageUrl, setReferenceImageUrl] = useState<string | null>(null);
   const [referenceAnalysis, setReferenceAnalysis] = useState<ReferenceAnalysis | null>(null);
 
@@ -45,6 +48,9 @@ export default function Home() {
     const cta = ctas.find(c => c.id === selectedCTA)!;
     const ar = aspectRatios.find(a => a.id === selectedAspectRatio)!;
 
+    // ✨ Use proactive feedback if this is first generation, otherwise use iterative feedback
+    const effectiveFeedback = generatedAds.length === 0 ? proactiveFeedback : feedback;
+
     try {
       const res = await fetch('/api/generate', {
         method: 'POST',
@@ -58,7 +64,7 @@ export default function Home() {
           cta: cta.ctaTextEnglish,
           aspectRatioId: selectedAspectRatio,
           format: selectedFormat,
-          feedback: feedback || undefined,
+          feedback: effectiveFeedback || undefined,
           referenceImageBase64: referenceImageUrl?.startsWith('data:')
             ? referenceImageUrl.split(',')[1]
             : undefined,
@@ -84,7 +90,7 @@ export default function Home() {
         width: targetWidth,
         height: targetHeight,
         template: (i + 1) as 1 | 2 | 3 | 4 | 5,
-        feedback: feedback || undefined,
+        feedback: effectiveFeedback || undefined,
         fluxImageDataUrl,
         aiCopy: copy,
         // GIF data URL if format='gif' was requested
@@ -129,7 +135,7 @@ export default function Home() {
               <Image src="/cenoa-logo-white.svg" alt="Cenoa" fill style={{ objectFit: 'contain' }} priority />
             </div>
             <div className="h-6 w-px bg-[#1e3a8a]" />
-            <span className="text-base font-bold text-[#c8ff00]">AI Ad Generator</span>
+            <span className="text-base font-bold text-[#c8ff00]">AI Ad Generator v3</span>
             {referenceImageUrl && (
               <span className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-[#7c3aed22] text-[#a78bfa]">
                 <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse inline-block" />
@@ -296,18 +302,54 @@ export default function Home() {
                     onChange={e => setSelectedFormat(e.target.value as 'static' | 'gif')}
                   >
                     <option value="static">Static (PNG)</option>
-                    <option value="gif">Motion / GIF — animated 🎞</option>
+                    <option value="gif">Story Sequence GIF 🎞</option>
                     <option value="video" disabled>
                       Video (Coming Soon)
                     </option>
                   </select>
                   {selectedFormat === 'gif' && (
                     <p className="mt-1.5 text-xs text-slate-500">
-                      ✦ Text elements animate in sequentially over ~4 seconds · loops forever
+                      ✦ 4-frame story: Hook → Value Prop → Social Proof → CTA · optimized for conversion
                     </p>
                   )}
                 </div>
               </div>
+            </div>
+
+            {/* ✨ NEW: Proactive Feedback Card */}
+            <div className="rounded-2xl p-6 border bg-[#1e293b] border-[#f59e0b44]">
+              <div className="flex items-center gap-2 mb-5">
+                <span className="text-lg font-bold text-slate-100">Creative Direction</span>
+                <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#f59e0b22] text-[#fbbf24]">
+                  Optional
+                </span>
+                <span className="ml-auto text-xs text-slate-500">Step 2</span>
+              </div>
+
+              <div className="mb-4 p-3 rounded-lg text-xs bg-[#0f172a] border border-[#334155]">
+                <p className="text-slate-400 mb-2">
+                  <strong className="text-slate-300">Give AI direction before generation:</strong>
+                </p>
+                <ul className="space-y-1.5 text-slate-500">
+                  <li>• Visual style: "warm, aspirational, modern minimalist"</li>
+                  <li>• Tone: "urgent but not aggressive", "friendly and conversational"</li>
+                  <li>• Specific requirements: "emphasize savings numbers", "show diverse people"</li>
+                </ul>
+              </div>
+
+              <textarea
+                className="w-full h-28 px-4 py-3 rounded-lg text-sm bg-[#0f172a] text-slate-100 border-2 border-[#334155] outline-none focus:border-[#f59e0b] transition-colors resize-none placeholder:text-slate-600"
+                placeholder="Example: Create warm, aspirational imagery showing confident entrepreneurs. Use natural lighting. Copy should be direct and punchy, emphasizing specific dollar savings. Avoid corporate jargon."
+                value={proactiveFeedback}
+                onChange={e => setProactiveFeedback(e.target.value)}
+              />
+              
+              {proactiveFeedback && (
+                <p className="mt-2 text-xs text-[#fbbf24] flex items-center gap-1">
+                  <span>✓</span>
+                  <span>AI will incorporate your direction into the first generation</span>
+                </p>
+              )}
             </div>
 
             {/* Reference Image Card */}
@@ -317,7 +359,7 @@ export default function Home() {
                 <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#7c3aed22] text-[#a78bfa]">
                   Optional
                 </span>
-                <span className="ml-auto text-xs text-slate-500">Step 2</span>
+                <span className="ml-auto text-xs text-slate-500">Step 3</span>
               </div>
 
               <div className="mb-4 p-3 rounded-lg text-xs bg-[#0f172a] border border-[#334155]">
@@ -378,12 +420,12 @@ export default function Home() {
                         d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
                       />
                     </svg>
-                    {selectedFormat === 'gif' ? 'Generating AI Ads + GIFs (90-120s)...' : 'Generating AI Ads (60-90s)...'}
+                    {selectedFormat === 'gif' ? 'Generating Story GIF Ads (2-3min)...' : 'Generating AI Ads (60-90s)...'}
                   </span>
                 ) : selectedFormat === 'gif' ? (
-                  '🎞 Generate 5 Animated GIF Ads'
-                ) : referenceImageUrl ? (
-                  '✨ Generate 5 AI Reference-Styled Ads'
+                  '🎬 Generate 5 Story Sequence GIF Ads'
+                ) : referenceImageUrl || proactiveFeedback ? (
+                  '✨ Generate 5 AI Directed Ads'
                 ) : (
                   '✨ Generate 5 AI Ad Variations'
                 )}
@@ -394,8 +436,8 @@ export default function Home() {
               {isGenerating && (
                 <p className="text-xs text-slate-400 animate-pulse">
                   {selectedFormat === 'gif'
-                    ? 'AI is generating your ads + encoding animated GIFs...'
-                    : 'AI is creating your ads with GPT-4o + Gemini Image...'}
+                    ? 'AI is creating 4 distinct story frames + encoding animated GIFs...'
+                    : 'AI is creating your ads with GPT-4o + Gemini 2.5 Flash Image...'}
                 </p>
               )}
             </div>
@@ -417,7 +459,9 @@ export default function Home() {
                   )}
                 </h2>
                 <p className="text-sm text-slate-500 mt-1">
-                  Each variation uses the same Flux.1 Pro image with different GPT-4o copy and layouts
+                  {selectedFormat === 'gif' 
+                    ? 'Each GIF tells a 4-frame story: Hook → Value Prop → Social Proof → CTA'
+                    : 'Each variation uses AI-generated imagery with different copy and layouts'}
                 </p>
               </div>
               <button
@@ -445,81 +489,37 @@ export default function Home() {
                 {/* Feedback text */}
                 <div className="space-y-3">
                   <label className="block text-sm font-semibold text-slate-400">
-                    Feedback <span className="text-slate-600 font-normal">(optional)</span>
+                    Iterative Feedback <span className="text-slate-600 font-normal">(optional)</span>
                   </label>
                   <textarea
+                    className="w-full h-28 px-4 py-3 rounded-lg text-sm bg-[#0f172a] text-slate-100 border-2 border-[#334155] outline-none focus:border-[#c8ff00] transition-colors resize-none placeholder:text-slate-600"
+                    placeholder="Example: Make headlines shorter and more direct. Use warmer colors. Emphasize the money-saving angle more."
                     value={feedback}
                     onChange={e => setFeedback(e.target.value)}
-                    placeholder='e.g. "Make headlines shorter", "Use more urgency", "Focus on cost savings"…'
-                    className="w-full px-4 py-3 rounded-xl text-sm resize-none bg-[#0f172a] text-slate-100 border-2 border-[#334155] outline-none focus:border-[#c8ff00] transition-colors"
-                    rows={4}
                   />
+                  <p className="text-xs text-slate-500">
+                    AI will incorporate your feedback into the next generation
+                  </p>
+                </div>
+
+                {/* Generate More button */}
+                <div className="flex flex-col justify-end gap-3">
                   <button
                     onClick={handleGenerateMore}
                     disabled={isGenerating}
-                    className="w-full py-3 rounded-xl font-bold transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-40 bg-[#1e3a8a] text-[#c8ff00]"
+                    className="w-full px-6 py-3.5 rounded-xl text-base font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.01] active:scale-[0.99] bg-gradient-to-r from-[#1e3a8a] to-[#3b82f6] text-white shadow-lg"
                   >
-                    {isGenerating ? 'Generating (60-90s)...' : '🔄 Generate More with Feedback'}
+                    {isGenerating ? 'Generating...' : '🔄 Generate More Variations'}
                   </button>
-                </div>
-
-                {/* Reference image (in ads panel) */}
-                <div>
-                  <label className="block text-sm font-semibold text-slate-400 mb-3">
-                    Reference Image
-                    {!referenceImageUrl && (
-                      <span className="text-slate-600 font-normal"> (optional)</span>
-                    )}
-                  </label>
-                  <ImageUpload
-                    onAnalysisComplete={(url, analysis) => {
-                      handleReferenceComplete(url, analysis);
-                      // Auto-regenerate with reference
-                      setTimeout(() => handleGenerateMore(), 300);
-                    }}
-                    onClear={() => {
-                      handleReferenceClear();
-                      // Regenerate without reference
-                      setTimeout(() => handleGenerateMore(), 300);
-                    }}
-                    hasReference={!!referenceImageUrl}
-                  />
+                  <p className="text-xs text-slate-500 text-center">
+                    Same config + your feedback = new variations
+                  </p>
                 </div>
               </div>
             </div>
           </div>
         )}
-
-        {/* Empty State */}
-        {section === 'config' && generatedAds.length === 0 && (
-          <div className="text-center py-12 mt-4">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4 bg-[#1e293b]">
-              <svg
-                width="32"
-                height="32"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#c8ff00"
-                strokeWidth="1.5"
-              >
-                <rect x="3" y="3" width="18" height="18" rx="2" />
-                <line x1="3" y1="9" x2="21" y2="9" />
-                <line x1="9" y1="21" x2="9" y2="9" />
-              </svg>
-            </div>
-            <p className="text-slate-400 text-sm">
-              Configure your ad above, then generate AI variations with GPT-4o + Flux.1 Pro
-            </p>
-          </div>
-        )}
       </main>
-
-      {/* Footer */}
-      <footer className="border-t mt-16 py-6 border-[#1e293b]">
-        <div className="max-w-7xl mx-auto px-4 text-center text-xs text-slate-600">
-          Cenoa AI Ad Generator • Powered by GPT-4o + Flux.1 Pro
-        </div>
-      </footer>
     </div>
   );
 }
