@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  serverExternalPackages: ['@napi-rs/canvas', 'sharp', 'gif-encoder-2'],
 };
 
 export default nextConfig;

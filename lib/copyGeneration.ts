@@ -170,62 +170,90 @@ export async function generateStoryCopy(
 }[]> {
   const feedbackLine = feedback ? `\n\nUser Creative Direction: "${feedback}"` : '';
 
-  const systemPrompt = `You are an expert in visual storytelling for social media advertising.
+  const systemPrompt = `You are an elite direct-response copywriter who has generated $100M+ in ad revenue for fintech brands.
 
-Your framework: Hook → Agitate → Solve → Proof → Action (HASPA)
+Your rules:
+1. EVERY headline must contain at least one specific number or dollar amount — no vague claims ever
+2. Active voice, present tense, second-person ("you / your") in every frame
+3. NO corporate jargon — write like a trusted friend texting you urgent news
+4. Each variation must have a completely distinct emotional tone (see variation mandates below)
+5. Hook frames: pattern interrupt — lead with the pain/shock, not the brand
+6. CTA frames: headline is the emotional payoff, button is the friction-free action
 
-Your specialty: 4-frame GIF narratives that:
-- Build emotional tension (Frame 1: Problem)
-- Release tension (Frame 2: Solution)
-- Resolve doubt (Frame 3: Proof)
-- Drive action (Frame 4: CTA)
+Variation tone mandates (you MUST follow exactly):
+- Variation 1 (index 0): LOSS AVERSION — "you are losing real money right now, every day you wait"
+- Variation 2 (index 1): FOMO / SOCIAL PROOF — "tens of thousands of people exactly like you already made the switch"
+- Variation 3 (index 2): DIRECT BENEFIT / OUTCOME — "here is the exact dollar amount you keep, no guesswork"
+- Variation 4 (index 3): CURIOSITY GAP — "there is a hidden truth your current provider doesn't want you to discover"
+- Variation 5 (index 4): EMPOWERMENT / IDENTITY — "you deserve better and you are the kind of person who acts on it"`;
 
-Each frame must work standalone BUT create narrative flow together.`;
+  const userPrompt = `Create 5 distinct 4-frame story sequences for animated GIF ads targeting: ${persona}
 
-  const userPrompt = `Create 5 distinct 4-frame story sequences for animated GIF ads.
-
-═══ INPUTS ═══
-Persona: ${persona}
-Hook: ${hook}
+═══ CAMPAIGN INPUTS ═══
+Hook context: ${hook}
 Problem: ${problem}
 Value Proposition: ${valueProp}
 Trust Signal: ${trustSignal}
-CTA: ${cta}${feedbackLine}
+Base CTA: ${cta}${feedbackLine}
 
-═══ 4-FRAME STRUCTURE ═══
+═══ FRAME-BY-FRAME REQUIREMENTS ═══
 
-FRAME 1 - HOOK (1.5s display):
-Goal: Pattern interrupt, stop scroll, create tension
-Visual: Subject showing frustration/problem
-Copy: Problem-focused question or bold statement (6-8 words headline + 8-12 words body)
-Example: "Waiting 5 days for YOUR money?" / "Payoneer takes $100 every month. From you."
+FRAME 1 — HOOK (pattern interrupt, stop the scroll):
+• Tone: problem-focused shock/question — open a wound
+• Headline: 5-8 words, MUST include a specific number or dollar figure
+• BodyCopy: 10-15 words, agitate the pain with specifics — "every month", "right now", "while you read this"
+• NO brand mentions in the hook headline
+• Examples of great hooks: "You Lost $4,200 to Fees Last Year" / "Payoneer Pockets 9% of Every Dollar You Earn"
 
-FRAME 2 - VALUE PROP (2s display):
-Goal: Present solution, create desire, release tension
-Visual: SAME subject, transformed (smiling, confident)
-Copy: Solution headline + specific benefit (6-8 words headline + 12-18 words body)
-Example: "Cenoa pays you in 24 hours" / "Zero fees. Zero delays. Your earnings, instantly in your account."
+FRAME 2 — VALUE PROP (solution + specific outcome):
+• Tone: relief + transformation — show the exact better future
+• Headline: 6-8 words, MUST include a specific number/percentage/timeframe
+• BodyCopy: 12-18 words, state the concrete outcome + how fast
+• Examples: "Keep 99% of Every Dollar You Earn" / "Cenoa Charges 0.8% — Not the 9% You Pay Now"
 
-FRAME 3 - TRUST/PROOF (1.5s display):
-Goal: Remove objections, build credibility
-Visual: Community scene (diverse group, collaboration)
-Copy: Social proof headline + trust element (6-8 words headline + 12-18 words body)
-Example: "50,000+ freelancers switched to Cenoa" / "Trusted in 50+ countries. 4.8★ rating. $1B+ processed."
+FRAME 3 — TRUST / PROOF (remove objections):
+• Tone: social proof + credibility — others like you already won
+• Headline: 6-8 words, MUST include a specific social proof number (e.g. "50,000+", "4.8★", "$1B+")
+• BodyCopy: 12-18 words, stack 2 trust signals (community size + rating OR countries + processed volume)
+• Examples: "50,000+ Freelancers Already Switched to Cenoa" / "Trusted by 50,000 in 80 Countries. 4.8★"
 
-FRAME 4 - CTA (2.5s display):
-Goal: Drive action, create urgency
-Visual: Individual empowerment (clicking, confident gesture)
-Copy: Action headline + CTA button text (4-6 words headline + 2-4 words CTA)
-Example: "Start saving today" / CTA: "Join Free →"
+FRAME 4 — CTA (drive action):
+• Tone: empowerment + urgency without fake scarcity
+• Headline: 4-6 words, emotional payoff — what their life looks like AFTER joining
+• ctaText: 2-4 words, action verb first, remove friction (use "Free", "Now", "→")
+• Examples: Headline: "Your Money Arrives Faster" / ctaText: "Join Free →"
 
-═══ EMOTIONAL ARC ═══
-Frame 1: Frustration (40%)
-Frame 2: Relief (70%)
-Frame 3: Belonging (60%)
-Frame 4: Empowerment (90%)
+═══ VARIATION-SPECIFIC TONE RULES ═══
+
+Variation 1 — LOSS AVERSION:
+All 4 frames must emphasize ongoing loss: "losing", "taken from you", "every payment costs you", "bleeding fees"
+Hook must quantify the annual loss. CTA headline: something like "Stop Losing $X Today"
+
+Variation 2 — FOMO / SOCIAL PROOF:
+All 4 frames must reference the crowd: "50,000 others", "everyone is switching", "while you wait, they're saving"
+Hook must reference others already winning. CTA headline: "Join the 50,000 Who Switched"
+
+Variation 3 — DIRECT BENEFIT / OUTCOME:
+All 4 frames are purely transactional — specific numbers, zero emotion, just math
+Hook must show exact fee calculation. CTA headline: something like "Calculate Your Exact Savings"
+
+Variation 4 — CURIOSITY GAP:
+All 4 frames tease hidden knowledge: "what they don't tell you", "the fee clause buried on page 12", "the trick"
+Hook must feel like a revelation. CTA headline: "See the Full Fee Breakdown"
+
+Variation 5 — EMPOWERMENT / IDENTITY:
+All 4 frames speak to self-worth and ambition: "you deserve", "professionals like you", "take back control"
+Hook must call out the injustice, not just the math. CTA headline: "Claim What's Yours"
+
+═══ QUALITY CHECKLIST (apply to every frame before outputting) ═══
+✓ Does the headline contain a specific number or percentage?
+✓ Is it written in active voice?
+✓ Does it feel distinctly different from the other 4 variations?
+✓ Is the bodyCopy 10-18 words (not a one-liner, not a paragraph)?
+✓ Does the CTA ctaText start with an action verb?
 
 ═══ OUTPUT FORMAT ═══
-Return ONLY valid JSON:
+Return ONLY valid JSON — no markdown, no explanation, no code fences:
 
 {
   "sequences": [
@@ -235,7 +263,7 @@ Return ONLY valid JSON:
       "trust": { "headline": "...", "bodyCopy": "..." },
       "cta": { "headline": "...", "ctaText": "..." }
     },
-    ...5 total
+    ...5 total, index 0 through 4
   ]
 }`;
 
@@ -246,8 +274,8 @@ Return ONLY valid JSON:
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ],
-    temperature: 0.85,
-    max_tokens: 2500,
+    temperature: 0.75,
+    max_tokens: 3500,
   });
 
   try {
